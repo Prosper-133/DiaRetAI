@@ -1,0 +1,20 @@
+# Raw image folders & datasets
+1. Original Images/
+2. Groundtruths/
+*.jpg
+*.jpeg
+*.png
+
+# Model weights & large artifacts
+*.pt
+*.pth
+*.safetensors
+*.h5
+
+# Python & Jupyter clutter
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+env/
