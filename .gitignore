@@ -18,3 +18,4 @@ __pycache__/
 .venv/
 venv/
 env/
+ML_training.ipynb
