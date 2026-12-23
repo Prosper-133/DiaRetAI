@@ -1,15 +1,24 @@
-import os
+from pathlib import Path
 import streamlit as st
 import pandas as pd
 import altair as alt
 from PIL import Image
 
 # ==========================================
-# RELATIVE DATA PATH CONFIGURATION
+# DATA & PREVIEW PATH CONFIGURATION
 # ==========================================
-DATA_DIR = "."
-CSV_PATH = os.path.join(DATA_DIR, "2. Groundtruths", "Development Labels.csv")
-IMAGE_DIR = os.path.join(DATA_DIR, "1. Original Images", "Development Set")
+BASE_DIR = Path(__file__).resolve().parent
+CSV_PATH = BASE_DIR / "2. Groundtruths" / "Development Labels.csv"
+PREVIEW_DIR = BASE_DIR / "dashboard_imgs"
+
+# Static repository-bound preview images for each DR stage.
+STAGE_PREVIEWS = {
+    "No DR": "IDRiD_118.jpg",
+    "Mild Non-proliferative DR": "IDRiD_021.jpg",
+    "Moderate Non-proliferative DR": "IDRiD_003.jpg",
+    "Severe Non-proliferative DR": "IDRiD_001.jpg",
+    "Proliferative DR": "IDRiD_005.jpg",
+}
 
 APP_TITLE = "DiaRetAI Dashboard"
 
@@ -201,8 +210,8 @@ st.markdown(
 
 
 @st.cache_data
-def load_dr_data(csv_path: str) -> pd.DataFrame:
-    if not os.path.exists(csv_path):
+def load_dr_data(csv_path: Path) -> pd.DataFrame:
+    if not csv_path.is_file():
         st.error(f"Could not find CSV file at: `{csv_path}`.")
         st.stop()
 
@@ -321,30 +330,25 @@ with lane2_left:
     st.markdown('<div class="panel-card viewer-box">', unsafe_allow_html=True)
     st.markdown('<div class="panel-title">Fundus Scan Viewer</div>', unsafe_allow_html=True)
     st.markdown(
-        '<div class="chart-subtitle">Automatic scan preview from the selected DR stage filter.</div>',
+        '<div class="chart-subtitle">Static preview image from previews/ for the selected DR stage.</div>',
         unsafe_allow_html=True,
     )
-    if len(filtered_df) > 0:
-        img_row = filtered_df.iloc[0]
-        raw_name = str(img_row["Image name"])
-        display_image_name = (
-            raw_name
-            if raw_name.lower().endswith((".jpg", ".jpeg", ".png"))
-            else f"{raw_name}.jpg"
-        )
-        full_image_path = os.path.join(IMAGE_DIR, display_image_name)
+    preview_filename = STAGE_PREVIEWS.get(selected_stage)
+    preview_path = PREVIEW_DIR / preview_filename if preview_filename else None
 
-        st.markdown(f'<span class="badge-dr">{img_row["DR_Stage"]}</span>', unsafe_allow_html=True)
-        if os.path.exists(full_image_path):
+    st.markdown(
+        f'<span class="badge-dr">{FILTER_TO_CHART[selected_stage]}</span>',
+        unsafe_allow_html=True,
+    )
+    if preview_path and preview_path.is_file():
+        with Image.open(preview_path) as img:
             st.image(
-                Image.open(full_image_path),
-                caption=f"File: {display_image_name}",
+                img.copy(),
+                caption=f"File: {preview_filename}",
                 use_container_width=True,
             )
-        else:
-            st.warning(f"Image file `{display_image_name}` not found in `{IMAGE_DIR}`.")
     else:
-        st.info("Select a filter to view scans.")
+        st.warning(f"Preview image `{preview_filename}` not found in `previews/`.")
     st.markdown("</div>", unsafe_allow_html=True)
 
 with lane2_right:
@@ -415,9 +419,19 @@ with lane3_left:
                 "DR_Stage:N",
                 sort=CHART_STAGES,
                 title="DR Stage",
-                axis=alt.Axis(labelAngle=-20, labelLimit=130, labelOverlap=False, labelColor="#cbd5e1", titleColor="#cbd5e1"),
+                axis=alt.Axis(
+                    labelAngle=-20,
+                    labelLimit=130,
+                    labelOverlap=False,
+                    labelColor="#cbd5e1",
+                    titleColor="#cbd5e1",
+                ),
             ),
-            y=alt.Y("Count:Q", title="Scans", axis=alt.Axis(labelColor="#cbd5e1", titleColor="#cbd5e1")),
+            y=alt.Y(
+                "Count:Q",
+                title="Scans",
+                axis=alt.Axis(labelColor="#cbd5e1", titleColor="#cbd5e1"),
+            ),
             color=alt.Color(
                 "DR_Stage:N",
                 scale=alt.Scale(domain=CHART_STAGES, range=DR_COLORS),
@@ -458,7 +472,11 @@ with lane3_right:
                 title=None,
                 axis=alt.Axis(labelLimit=130, labelOverlap=False, labelColor="#cbd5e1"),
             ),
-            x=alt.X("Delta_Pct:Q", title="Delta vs 20% (pts)", axis=alt.Axis(labelColor="#cbd5e1", titleColor="#cbd5e1")),
+            x=alt.X(
+                "Delta_Pct:Q",
+                title="Delta vs 20% (pts)",
+                axis=alt.Axis(labelColor="#cbd5e1", titleColor="#cbd5e1"),
+            ),
             color=alt.condition(
                 alt.datum.Delta_Pct >= 0,
                 alt.value("#0284c7"),

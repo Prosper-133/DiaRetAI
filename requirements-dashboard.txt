@@ -2,4 +2,3 @@ streamlit
 pandas
 altair
 pillow
-gdown
