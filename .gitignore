@@ -21,3 +21,7 @@ env/
 ML_training.ipynb
 !2. Groundtruths/
 !2. Groundtruths/Development Labels.csv
+2. Groundtruths/Production Labels.csv
+2. Groundtruths/a. IDRiD_Disease Grading_Training Labels.csv
+2. Groundtruths/b. IDRiD_Disease Grading_Testing Labels.csv
+sorted_patient_folders/
