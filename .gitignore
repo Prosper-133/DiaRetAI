@@ -19,5 +19,5 @@ __pycache__/
 venv/
 env/
 ML_training.ipynb
-*.csv
+!2. Groundtruths/
 !2. Groundtruths/Development Labels.csv
