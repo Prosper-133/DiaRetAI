@@ -83,11 +83,15 @@ This is the link to the dashboard app for deeper exploration:
 - **Handling Class Imbalance:** Addressed the skew across DR stages (especially **4.8%** `Mild NPDR` vs. **32.9%** `Moderate NPDR`) using **weighted cross-entropy**.
 
    ### Model Experimentation
+Ran 20 training experiments on the IDRiD fundus scans using a **ResNet50** backbone, testing different ways to handle class imbalance. These ways included class weighting, minority oversampling, data augmentation, and combinations of these strategies. Also tweaked to batch size, epochs, and learning rate. Three runs stood out from the shortlist, and `no_aug_weighted` is the one currently deployed in the app because it performed best on unseen data in the development test set. Real-world production checks later revealed a gap between those development-set scores and live triage performance, which I break down in the production evaluation below.
 
 | # | Experiment | Backbone | Metric / Score | Notes |
 | :---: | :--- | :--- | :---: | :--- |
-| 0 | `[EXPERIMENT_NAME]` | ResNet50 | `[VAL_ACC / QWK / F1]` | `[BASELINE OR WEIGHTED RUN]` |
-| 1 | `[EXPERIMENT_NAME]` | ResNet50 | `[VAL_ACC / QWK / F1]` | `[AUGMENTATION / TUNING]` |
+| 0 | `combined` | ResNet50 | Val Acc: 74.19% / QWK: 0.8610 | Combined strategy (7 epochs, batch 8, lr `1e-4`, `224x336`). Top validation performer overall. |
+| 1 | `no_aug_weighted` | ResNet50 | Val Acc: 64.52% / QWK: 0.8171 | No augmentation, class-weighted (8 epochs, batch 6, lr `5e-5`, `224x336`). Initially selected for strong dev-test performance; see production evaluation below. |
+| 2 | `minority_sampling` | ResNet50 | Val Acc: 66.13% / QWK: 0.7121 | Minority oversampling (7 epochs, batch 8, lr `5e-5`, `224x336`). Higher raw accuracy than `no_aug_weighted`, lower QWK agreement. |
+
+### Production Evaluation
 
 - **Model Limitations:** Models trained on a relatively small, single-region dataset (413 development scans) can struggle to generalize across different fundus cameras, lighting conditions, and patient demographics without external validation. As a result of this, the accuracy is very low in production.
 
@@ -95,7 +99,7 @@ The link to the DiaRetAI app is below:
 
 [DiaRetAI App](https://diaretai.streamlit.app/) 
 
-  ### Production Model Evaluation
+ 
 ---
 
 ## Using the DiaRetAI App
