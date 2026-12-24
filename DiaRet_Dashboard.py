@@ -289,37 +289,48 @@ st.markdown(
             background-color: #0f172a !important;
         }
 
-        /* Dark dataframe / glide-data-grid styling */
-        [data-testid="stDataFrame"],
-        [data-testid="stDataFrame"] > div,
-        [data-testid="stDataFrameResizable"] {
-            background-color: #0f172a !important;
-            border-color: rgba(148, 163, 184, 0.25) !important;
-            border-radius: 10px !important;
-            color: #e2e8f0 !important;
+        /* Clean dark HTML table for Lane 4 */
+        .balance-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            border-radius: 10px;
+            background-color: #0f172a;
         }
-        [data-testid="stDataFrame"] [role="columnheader"],
-        [data-testid="stDataFrame"] [role="gridcell"] {
-            background-color: #0f172a !important;
-            color: #e2e8f0 !important;
-            border-color: rgba(148, 163, 184, 0.18) !important;
+        .balance-table {
+            width: 100%;
+            border-collapse: collapse;
+            color: #e2e8f0;
+            font-size: 0.9rem;
         }
-        [data-testid="stDataFrame"] [role="columnheader"] {
-            background-color: #162033 !important;
-            color: #f8fafc !important;
-            font-weight: 700 !important;
+        .balance-table thead th {
+            background-color: #162033;
+            color: #f8fafc;
+            font-weight: 700;
+            padding: 10px 14px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.28);
+            white-space: nowrap;
         }
-        .dvn-scroller {
-            background-color: #0f172a !important;
-            --gdg-bg-cell: #0f172a !important;
-            --gdg-bg-cell-medium: #131d31 !important;
-            --gdg-bg-header: #162033 !important;
-            --gdg-bg-header-has-focus: #1e293b !important;
-            --gdg-bg-header-hovered: #1e293b !important;
-            --gdg-border-color: rgba(148, 163, 184, 0.2) !important;
-            --gdg-text-dark: #e2e8f0 !important;
-            --gdg-text-medium: #cbd5e1 !important;
-            --gdg-text-header: #f8fafc !important;
+        .balance-table tbody td {
+            padding: 10px 14px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+            color: #e2e8f0;
+            white-space: nowrap;
+        }
+        .balance-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+        .balance-table tbody tr:hover td {
+            background-color: #131d31;
+        }
+        .balance-table .num {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+        .balance-table .lbl {
+            text-align: left;
+            font-weight: 600;
+            color: #f1f5f9;
         }
 
         @media (max-width: 768px) {
@@ -652,29 +663,39 @@ with lane3_right:
 # ==========================================
 # LANE 4: STAGE BALANCE TABLE
 # ==========================================
-st.markdown('<div class="panel-card" style="margin-top: 12px;">', unsafe_allow_html=True)
-st.markdown('<div class="panel-title">Stage Balance Table</div>', unsafe_allow_html=True)
+table_rows_html = "".join(
+    f"<tr>"
+    f"<td class='lbl'>{row['DR_Stage']}</td>"
+    f"<td class='num'>{int(row['Count'])}</td>"
+    f"<td class='num'>{row['Share_Pct']:.1f}</td>"
+    f"<td class='num'>{row['Expected_Pct']:.1f}</td>"
+    f"<td class='num'>{row['Delta_Pct']:+.1f}</td>"
+    f"</tr>"
+    for _, row in counts_df.iterrows()
+)
+
 st.markdown(
-    '<div class="chart-subtitle">Full development set counts and balance deltas across all DR stages.</div>',
+    f"""
+    <div class="panel-card" style="margin-top: 12px;">
+        <div class="panel-title">Stage Balance Table</div>
+        <div class="chart-subtitle">Full development set counts and balance deltas across all DR stages.</div>
+        <div class="balance-table-wrap">
+            <table class="balance-table">
+                <thead>
+                    <tr>
+                        <th class="lbl">DR Stage</th>
+                        <th class="num">Count</th>
+                        <th class="num">Share (%)</th>
+                        <th class="num">Expected (%)</th>
+                        <th class="num">Delta (pts)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {table_rows_html}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    """,
     unsafe_allow_html=True,
 )
-
-table_df = counts_df[["DR_Stage", "Count", "Share_Pct", "Expected_Pct", "Delta_Pct"]].copy()
-table_df["Count"] = table_df["Count"].astype(int)
-table_df["Share_Pct"] = table_df["Share_Pct"].round(1)
-table_df["Expected_Pct"] = table_df["Expected_Pct"].round(1)
-table_df["Delta_Pct"] = table_df["Delta_Pct"].round(1)
-
-st.dataframe(
-    table_df,
-    use_container_width=True,
-    hide_index=True,
-    column_config={
-        "DR_Stage": st.column_config.TextColumn("DR Stage"),
-        "Count": st.column_config.NumberColumn("Count", format="%d"),
-        "Share_Pct": st.column_config.NumberColumn("Share (%)", format="%.1f"),
-        "Expected_Pct": st.column_config.NumberColumn("Expected (%)", format="%.1f"),
-        "Delta_Pct": st.column_config.NumberColumn("Delta (pts)", format="%+.1f"),
-    },
-)
-st.markdown("</div>", unsafe_allow_html=True)
