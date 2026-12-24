@@ -57,8 +57,12 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Force dark Altair theme so chart canvases match the dark panels on Streamlit Cloud
-def configure_altair_dark(chart: alt.Chart, height: int = 330, padding: dict | None = None) -> alt.Chart:
+
+def configure_altair_dark(
+    chart: alt.Chart,
+    height: int = 330,
+    padding: dict | None = None,
+) -> alt.Chart:
     props = {"height": height}
     if padding is not None:
         props["padding"] = padding
@@ -74,6 +78,7 @@ def configure_altair_dark(chart: alt.Chart, height: int = 330, padding: dict | N
             titleColor="#cbd5e1",
         )
     )
+
 
 st.markdown(
     """
@@ -93,8 +98,72 @@ st.markdown(
         [data-testid="stSidebar"] {
             border-right: 1px solid rgba(148, 163, 184, 0.2) !important;
         }
+
+        /* Clearly labeled collapsed sidebar toggle ("Filters") */
+        [data-testid="stSidebarCollapsedControl"],
+        button[data-testid="collapsedControl"] {
+            position: fixed !important;
+            top: 0.85rem !important;
+            left: 0.85rem !important;
+            z-index: 999 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            width: auto !important;
+            height: auto !important;
+            padding: 6px 12px !important;
+            border-radius: 999px !important;
+            background: #111827 !important;
+            border: 1px solid #3b82f6 !important;
+            color: #f8fafc !important;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45) !important;
+        }
+        [data-testid="stSidebarCollapsedControl"]:hover,
+        button[data-testid="collapsedControl"]:hover {
+            background: #1d4ed8 !important;
+            border-color: #60a5fa !important;
+        }
+        [data-testid="stSidebarCollapsedControl"]::after,
+        button[data-testid="collapsedControl"]::after {
+            content: "Filters";
+            font-size: 0.82rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            color: #f8fafc;
+        }
+
+        /* Dark sidebar filter buttons (both secondary and primary/active) */
+        [data-testid="stSidebar"] button[kind="secondary"],
+        [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] {
+            background-color: #111827 !important;
+            color: #e2e8f0 !important;
+            border: 1px solid rgba(148, 163, 184, 0.28) !important;
+            border-radius: 10px !important;
+            font-weight: 500 !important;
+            transition: background-color 0.15s ease, border-color 0.15s ease !important;
+        }
+        [data-testid="stSidebar"] button[kind="secondary"]:hover,
+        [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"]:hover {
+            background-color: #1e293b !important;
+            border-color: #3b82f6 !important;
+            color: #f8fafc !important;
+        }
+        [data-testid="stSidebar"] button[kind="primary"],
+        [data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
+            background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%) !important;
+            color: #ffffff !important;
+            border: 1px solid #3b82f6 !important;
+            border-radius: 10px !important;
+            font-weight: 700 !important;
+        }
+        [data-testid="stSidebar"] button[kind="primary"]:hover,
+        [data-testid="stSidebar"] [data-testid="stBaseButton-primary"]:hover {
+            background: linear-gradient(135deg, #1e40af 0%, #1d4ed8 100%) !important;
+            color: #ffffff !important;
+        }
+
         .block-container {
-            padding-top: 1.2rem;
+            padding-top: 3.1rem;
             padding-bottom: 2rem;
             max-width: 100%;
         }
@@ -104,6 +173,13 @@ st.markdown(
             border-radius: 12px;
             color: #ffffff;
             margin-bottom: 1rem;
+        }
+        .hero-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            flex-wrap: wrap;
         }
         .hero-box h1 {
             color: #ffffff;
@@ -116,6 +192,16 @@ st.markdown(
             font-size: clamp(0.9rem, 1.5vw, 0.98rem);
             line-height: 1.5;
             margin-bottom: 0;
+        }
+        .filter-pill {
+            background: rgba(15, 23, 42, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.28);
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            white-space: nowrap;
+            color: #f8fafc;
         }
         .panel-card {
             border: 1px solid rgba(148, 163, 184, 0.28);
@@ -202,13 +288,43 @@ st.markdown(
         [data-testid="stVegaLiteChart"] svg {
             background-color: #0f172a !important;
         }
-        [data-testid="stDataFrame"] {
+
+        /* Dark dataframe / glide-data-grid styling */
+        [data-testid="stDataFrame"],
+        [data-testid="stDataFrame"] > div,
+        [data-testid="stDataFrameResizable"] {
             background-color: #0f172a !important;
-            border-radius: 10px;
+            border-color: rgba(148, 163, 184, 0.25) !important;
+            border-radius: 10px !important;
+            color: #e2e8f0 !important;
         }
+        [data-testid="stDataFrame"] [role="columnheader"],
+        [data-testid="stDataFrame"] [role="gridcell"] {
+            background-color: #0f172a !important;
+            color: #e2e8f0 !important;
+            border-color: rgba(148, 163, 184, 0.18) !important;
+        }
+        [data-testid="stDataFrame"] [role="columnheader"] {
+            background-color: #162033 !important;
+            color: #f8fafc !important;
+            font-weight: 700 !important;
+        }
+        .dvn-scroller {
+            background-color: #0f172a !important;
+            --gdg-bg-cell: #0f172a !important;
+            --gdg-bg-cell-medium: #131d31 !important;
+            --gdg-bg-header: #162033 !important;
+            --gdg-bg-header-has-focus: #1e293b !important;
+            --gdg-bg-header-hovered: #1e293b !important;
+            --gdg-border-color: rgba(148, 163, 184, 0.2) !important;
+            --gdg-text-dark: #e2e8f0 !important;
+            --gdg-text-medium: #cbd5e1 !important;
+            --gdg-text-header: #f8fafc !important;
+        }
+
         @media (max-width: 768px) {
             .block-container {
-                padding-top: 0.75rem;
+                padding-top: 3.1rem;
                 padding-left: 0.65rem;
                 padding-right: 0.65rem;
             }
@@ -297,24 +413,6 @@ expected_val = full_balance["expected"]
 expected_pct = full_balance["expected_pct"]
 
 # ==========================================
-# HERO HEADER
-# ==========================================
-st.markdown(
-    f"""
-    <div class="hero-box">
-        <h1>👁️ {APP_TITLE}</h1>
-        <p>
-            These are IDRiD fundus scans from IEEE DataPort. They show diabetic retinopathy (DR)
-            from healthy eyes to serious stages. The dataset will be used to build a simple tool
-            that helps clinics classify and sort eye scans according to DR stages faster.
-            This dashboard aims to explore the development set for the model training.
-        </p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-# ==========================================
 # SIDEBAR: SINGLE-STAGE CLICKABLE BUTTONS
 # ==========================================
 with st.sidebar:
@@ -341,6 +439,31 @@ filtered_df = df[df["DR_Stage_Full"] == selected_stage].copy()
 
 total_images = len(df)
 filtered_pct = (len(filtered_df) / total_images * 100) if total_images > 0 else 0.0
+
+# ==========================================
+# HERO HEADER
+# ==========================================
+st.markdown(
+    f"""
+    <div class="hero-box">
+        <div class="hero-top">
+            <div>
+                <h1>👁️ {APP_TITLE}</h1>
+                <p>
+                    These are IDRiD fundus scans from IEEE DataPort. They show diabetic retinopathy (DR)
+                    from healthy eyes to serious stages. The dataset will be used to build a simple tool
+                    that helps clinics classify and sort eye scans according to DR stages faster.
+                    This dashboard aims to explore the development set for the model training.
+                </p>
+            </div>
+            <span class="filter-pill">
+                Active filter: {FILTER_TO_CHART[selected_stage]} · Open sidebar to switch
+            </span>
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 # ==========================================
 # LANE 1: TWO CARDS
@@ -535,9 +658,29 @@ st.markdown(
     '<div class="chart-subtitle">Full development set counts and balance deltas across all DR stages.</div>',
     unsafe_allow_html=True,
 )
-st.dataframe(
-    counts_df[["DR_Stage", "Count", "Share_Pct", "Expected_Pct", "Delta_Pct"]].round(1),
-    use_container_width=True,
-    hide_index=True,
+
+table_df = counts_df[["DR_Stage", "Count", "Share_Pct", "Expected_Pct", "Delta_Pct"]].round(1)
+styled_table = (
+    table_df.style.set_properties(**{
+        "background-color": "#0f172a",
+        "color": "#e2e8f0",
+        "border-color": "rgba(148, 163, 184, 0.2)",
+    })
+    .set_table_styles([
+        {
+            "selector": "th",
+            "props": [
+                ("background-color", "#162033"),
+                ("color", "#f8fafc"),
+                ("border-color", "rgba(148, 163, 184, 0.25)"),
+            ],
+        }
+    ])
+    .format({
+        "Share_Pct": "{:.1f}",
+        "Expected_Pct": "{:.1f}",
+        "Delta_Pct": "{:+.1f}",
+    })
 )
+st.dataframe(styled_table, use_container_width=True, hide_index=True)
 st.markdown("</div>", unsafe_allow_html=True)
