@@ -95,6 +95,7 @@ The link to the DiaRetAI app is below:
 
 [DiaRetAI App](https://diaretai.streamlit.app/) 
 
+  ### Production Model Evaluation
 ---
 
 ## Using the DiaRetAI App
@@ -120,7 +121,7 @@ The link to the DiaRetAI app is below:
 
 ```text
 .
-├── DiaRetAI.py                               # Main Streamlit inference app
+├── DiaRetAI.py                               # AI tool
 ├── dashboard.py                              # Dark-mode Streamlit EDA & class balance dashboard
 ├── 2. Groundtruths/
 │   └── Development Labels.csv                # IDRiD development set ground-truth labels
@@ -152,4 +153,6 @@ pip install -r requirements.txt
 
 ### Run the Streamlit apps
 ```bash
-streamlit run 
+streamlit run DiaRetAI.py
+streamlit run DiaRet_Dashboard.py
+```
