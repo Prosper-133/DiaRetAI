@@ -20,6 +20,14 @@ STAGE_PREVIEWS = {
     "Proliferative DR": "IDRiD_005.jpg",
 }
 
+STAGE_SCAN_CAPTIONS = {
+    "No DR": "Healthy retinal fundus scan showing clear vessels and no diabetic lesions.",
+    "Mild Non-proliferative DR": "Early-stage scan showing small microaneurysms without widespread retinal damage.",
+    "Moderate Non-proliferative DR": "Intermediate scan showing broader hemorrhages, exudates, or vessel changes.",
+    "Severe Non-proliferative DR": "Advanced non-proliferative scan with heavy retinal ischemia and hemorrhage burden.",
+    "Proliferative DR": "Sight-threatening scan showing neovascularization or vitreous/preretinal bleeding risk.",
+}
+
 APP_TITLE = "DiaRetAI Dashboard"
 
 # Sidebar filter buttons use full, plain labels
@@ -88,48 +96,32 @@ st.markdown(
         }
         html, body,
         [data-testid="stAppViewContainer"],
-        [data-testid="stHeader"],
-        [data-testid="stSidebar"],
-        [data-testid="stSidebarContent"] {
+        [data-testid="stHeader"] {
             background-color: #090e16 !important;
             color: #e2e8f0 !important;
             overflow-x: hidden;
         }
+
+        /* Keep the DR Stages filter panel pinned and visible on desktop */
+        [data-testid="stSidebar"],
+        [data-testid="stSidebarContent"] {
+            background-color: #090e16 !important;
+            color: #e2e8f0 !important;
+        }
         [data-testid="stSidebar"] {
+            position: sticky !important;
+            top: 0 !important;
+            height: 100vh !important;
+            min-width: 260px !important;
+            max-width: 290px !important;
+            transform: none !important;
+            visibility: visible !important;
             border-right: 1px solid rgba(148, 163, 184, 0.2) !important;
         }
-
-        /* Clearly labeled collapsed sidebar toggle ("Filters") */
+        [data-testid="stSidebarCollapseButton"],
         [data-testid="stSidebarCollapsedControl"],
         button[data-testid="collapsedControl"] {
-            position: fixed !important;
-            top: 0.85rem !important;
-            left: 0.85rem !important;
-            z-index: 999 !important;
-            display: inline-flex !important;
-            align-items: center !important;
-            gap: 6px !important;
-            width: auto !important;
-            height: auto !important;
-            padding: 6px 12px !important;
-            border-radius: 999px !important;
-            background: #111827 !important;
-            border: 1px solid #3b82f6 !important;
-            color: #f8fafc !important;
-            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45) !important;
-        }
-        [data-testid="stSidebarCollapsedControl"]:hover,
-        button[data-testid="collapsedControl"]:hover {
-            background: #1d4ed8 !important;
-            border-color: #60a5fa !important;
-        }
-        [data-testid="stSidebarCollapsedControl"]::after,
-        button[data-testid="collapsedControl"]::after {
-            content: "Filters";
-            font-size: 0.82rem;
-            font-weight: 700;
-            letter-spacing: 0.02em;
-            color: #f8fafc;
+            display: none !important;
         }
 
         /* Dark sidebar filter buttons (both secondary and primary/active) */
@@ -163,7 +155,7 @@ st.markdown(
         }
 
         .block-container {
-            padding-top: 3.1rem;
+            padding-top: 1.2rem;
             padding-bottom: 2rem;
             max-width: 100%;
         }
@@ -173,13 +165,6 @@ st.markdown(
             border-radius: 12px;
             color: #ffffff;
             margin-bottom: 1rem;
-        }
-        .hero-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            gap: 12px;
-            flex-wrap: wrap;
         }
         .hero-box h1 {
             color: #ffffff;
@@ -192,16 +177,6 @@ st.markdown(
             font-size: clamp(0.9rem, 1.5vw, 0.98rem);
             line-height: 1.5;
             margin-bottom: 0;
-        }
-        .filter-pill {
-            background: rgba(15, 23, 42, 0.55);
-            border: 1px solid rgba(255, 255, 255, 0.28);
-            padding: 5px 12px;
-            border-radius: 999px;
-            font-size: 0.8rem;
-            font-weight: 600;
-            white-space: nowrap;
-            color: #f8fafc;
         }
         .panel-card {
             border: 1px solid rgba(148, 163, 184, 0.28);
@@ -334,8 +309,16 @@ st.markdown(
         }
 
         @media (max-width: 768px) {
+            [data-testid="stSidebar"] {
+                position: relative !important;
+                height: auto !important;
+                min-width: 100% !important;
+                max-width: 100% !important;
+                border-right: none !important;
+                border-bottom: 1px solid rgba(148, 163, 184, 0.2) !important;
+            }
             .block-container {
-                padding-top: 3.1rem;
+                padding-top: 1rem;
                 padding-left: 0.65rem;
                 padding-right: 0.65rem;
             }
@@ -424,7 +407,7 @@ expected_val = full_balance["expected"]
 expected_pct = full_balance["expected_pct"]
 
 # ==========================================
-# SIDEBAR: SINGLE-STAGE CLICKABLE BUTTONS
+# SIDEBAR: CONSTANT SINGLE-STAGE FILTER PANEL
 # ==========================================
 with st.sidebar:
     st.markdown("### DR Stages")
@@ -457,20 +440,13 @@ filtered_pct = (len(filtered_df) / total_images * 100) if total_images > 0 else 
 st.markdown(
     f"""
     <div class="hero-box">
-        <div class="hero-top">
-            <div>
-                <h1>👁️ {APP_TITLE}</h1>
-                <p>
-                    These are IDRiD fundus scans from IEEE DataPort. They show diabetic retinopathy (DR)
-                    from healthy eyes to serious stages. The dataset will be used to build a simple tool
-                    that helps clinics classify and sort eye scans according to DR stages faster.
-                    This dashboard aims to explore the development set for the model training.
-                </p>
-            </div>
-            <span class="filter-pill">
-                Active filter: {FILTER_TO_CHART[selected_stage]} · Open sidebar to switch
-            </span>
-        </div>
+        <h1>👁️ {APP_TITLE}</h1>
+        <p>
+            These are IDRiD fundus scans from IEEE DataPort. They show diabetic retinopathy (DR)
+            from healthy eyes to serious stages. The dataset will be used to build a simple tool
+            that helps clinics classify and sort eye scans according to DR stages faster.
+            This dashboard aims to explore the development set for the model training.
+        </p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -492,7 +468,7 @@ with lane2_left:
     st.markdown('<div class="panel-card viewer-box">', unsafe_allow_html=True)
     st.markdown('<div class="panel-title">Fundus Scan Viewer</div>', unsafe_allow_html=True)
     st.markdown(
-        '<div class="chart-subtitle">Static preview image from dashboard_imgs/ for the selected DR stage.</div>',
+        f'<div class="chart-subtitle">{STAGE_SCAN_CAPTIONS[selected_stage]}</div>',
         unsafe_allow_html=True,
     )
     preview_filename = STAGE_PREVIEWS.get(selected_stage)
