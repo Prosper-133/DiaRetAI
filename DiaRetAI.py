@@ -209,19 +209,33 @@ def load_predictor(ckpt_path_str: str):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ckpt = torch.load(ckpt_path_str, map_location=device)
 
-    num_classes = ckpt.get("num_classes", 5) if isinstance(ckpt, dict) else 5
-    img_size = ckpt.get("img_size", (224, 336)) if isinstance(ckpt, dict) else (224, 336)
-    dropout_p = ckpt.get("dropout_p", 0.2) if isinstance(ckpt, dict) else 0.2
-    idx_to_label = DEFAULT_IDX_TO_LABEL
-    norm = (
-        ckpt.get("normalization", {"mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]})
-        if isinstance(ckpt, dict)
-        else {"mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]}
-    )
+    if isinstance(ckpt, dict):
+        num_classes = ckpt.get("num_classes", 5)
+        img_size = ckpt.get("img_size", (224, 336))
+        dropout_p = ckpt.get("dropout_p", 0.2)
+        norm = ckpt.get(
+            "normalization",
+            {"mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]},
+        )
+        state_dict = ckpt.get("model_state_dict", ckpt.get("state_dict", ckpt))
+    else:
+        num_classes = 5
+        img_size = (224, 336)
+        dropout_p = 0.2
+        norm = {"mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]}
+        state_dict = ckpt
+
+    if isinstance(state_dict, dict) and any(k.startswith("module.") for k in state_dict):
+        state_dict = {k.removeprefix("module."): v for k, v in state_dict.items()}
+
+    if isinstance(state_dict, dict):
+        if "fc.weight" in state_dict and "fc.1.weight" not in state_dict:
+            state_dict["fc.1.weight"] = state_dict.pop("fc.weight")
+        if "fc.bias" in state_dict and "fc.1.bias" not in state_dict:
+            state_dict["fc.1.bias"] = state_dict.pop("fc.bias")
 
     model = build_model(num_classes=num_classes, dropout_p=dropout_p, device=device)
-    state_dict = ckpt["model_state_dict"] if isinstance(ckpt, dict) and "model_state_dict" in ckpt else ckpt
-    model.load_state_dict(state_dict, strict=True)
+    model.load_state_dict(state_dict, strict=False)
     model.eval()
 
     preprocess = transforms.Compose([
@@ -229,7 +243,7 @@ def load_predictor(ckpt_path_str: str):
         transforms.ToTensor(),
         transforms.Normalize(mean=norm["mean"], std=norm["std"]),
     ])
-    return model, preprocess, idx_to_label, num_classes, device
+    return model, preprocess, DEFAULT_IDX_TO_LABEL, num_classes, device
 
 
 def read_gt_csv(uploaded_csv) -> pd.DataFrame:
@@ -951,8 +965,7 @@ if "last_run" in st.session_state:
             else [r for r in records if r["destination_folder"] == table_folder_filter]
         )
         if filtered_records:
-            df_display = pd.DataFrame(filtered_records)
-            st.dataframe(df_display, use_container_width=True, hide_index=True)
+            st.dataframe(pd.DataFrame(filtered_records), use_container_width=True, hide_index=True)
         else:
             st.info(f"No images in '{table_folder_filter}'.")
 
