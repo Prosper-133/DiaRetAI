@@ -1,6 +1,8 @@
 import csv
 import io
+import os
 import re
+import urllib.request
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -17,6 +19,12 @@ from torchvision import models, transforms
 
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 NEEDS_REVIEW_FOLDER = "Needs Review"
+
+DEFAULT_CKPT_NAME = "resnet50_dr_combined.pt"
+DEFAULT_CKPT_URL = (
+    "https://github.com/Prosper-133/DiaRetAI/releases/download/"
+    "v0.1.0-Combined-weights/resnet50_dr_combined.pt"
+)
 
 DEFAULT_IDX_TO_LABEL = {
     0: "Healthy Patients",
@@ -129,6 +137,63 @@ st.markdown(
 )
 
 
+def _get_ckpt_url() -> str:
+    try:
+        if "DIARETAI_CKPT_URL" in st.secrets:
+            val = str(st.secrets["DIARETAI_CKPT_URL"]).strip()
+            if val:
+                return val
+    except Exception:
+        pass
+    return os.getenv("DIARETAI_CKPT_URL", DEFAULT_CKPT_URL).strip()
+
+
+def resolve_checkpoint_path(ckpt_input_str: str) -> Path:
+    raw = (ckpt_input_str or "").strip() or DEFAULT_CKPT_NAME
+    ckpt_path = Path(raw)
+    if not ckpt_path.is_absolute():
+        if os.getenv("STREAMLIT_SERVER_HEADLESS") or Path("/mount/src").exists():
+            ckpt_path = Path("/tmp") / ckpt_path.name
+        else:
+            ckpt_path = Path(__file__).resolve().parent / ckpt_path
+    return ckpt_path
+
+
+@st.cache_resource
+def ensure_checkpoint_downloaded(ckpt_path_str: str, ckpt_url: str) -> tuple[bool, str]:
+    ckpt_path = Path(ckpt_path_str)
+    if ckpt_path.exists() and ckpt_path.stat().st_size > 0:
+        return True, f"Using cached checkpoint at {ckpt_path}"
+
+    if not ckpt_url:
+        return False, f"Checkpoint not found at {ckpt_path} and DIARETAI_CKPT_URL is empty."
+
+    ckpt_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = ckpt_path.with_suffix(ckpt_path.suffix + ".part")
+
+    try:
+        req = urllib.request.Request(
+            ckpt_url,
+            headers={"User-Agent": "DiaRetAI-Streamlit-Loader/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=180) as resp, open(tmp_path, "wb") as out:
+            while True:
+                chunk = resp.read(1024 * 1024)
+                if not chunk:
+                    break
+                out.write(chunk)
+
+        if tmp_path.stat().st_size < 1_000_000:
+            tmp_path.unlink(missing_ok=True)
+            return False, "Downloaded file was too small; check that DIARETAI_CKPT_URL is a direct release asset."
+
+        tmp_path.replace(ckpt_path)
+        return True, f"Downloaded checkpoint to {ckpt_path}"
+    except Exception as exc:
+        tmp_path.unlink(missing_ok=True)
+        return False, f"Checkpoint download failed: {exc}"
+
+
 def build_model(num_classes: int, dropout_p: float, device: torch.device) -> nn.Module:
     model = models.resnet50(weights=None)
     in_features = model.fc.in_features
@@ -144,17 +209,18 @@ def load_predictor(ckpt_path_str: str):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     ckpt = torch.load(ckpt_path_str, map_location=device)
 
-    num_classes = ckpt.get("num_classes", 5)
-    img_size = ckpt.get("img_size", (224, 336))
-    dropout_p = ckpt.get("dropout_p", 0.2)
+    num_classes = ckpt.get("num_classes", 5) if isinstance(ckpt, dict) else 5
+    img_size = ckpt.get("img_size", (224, 336)) if isinstance(ckpt, dict) else (224, 336)
+    dropout_p = ckpt.get("dropout_p", 0.2) if isinstance(ckpt, dict) else 0.2
     idx_to_label = DEFAULT_IDX_TO_LABEL
-    norm = ckpt.get(
-        "normalization",
-        {"mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]},
+    norm = (
+        ckpt.get("normalization", {"mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]})
+        if isinstance(ckpt, dict)
+        else {"mean": [0.485, 0.456, 0.406], "std": [0.229, 0.224, 0.225]}
     )
 
     model = build_model(num_classes=num_classes, dropout_p=dropout_p, device=device)
-    state_dict = ckpt["model_state_dict"] if "model_state_dict" in ckpt else ckpt
+    state_dict = ckpt["model_state_dict"] if isinstance(ckpt, dict) and "model_state_dict" in ckpt else ckpt
     model.load_state_dict(state_dict, strict=True)
     model.eval()
 
@@ -598,7 +664,8 @@ folder_options = ["All folders", NEEDS_REVIEW_FOLDER, *DEFAULT_IDX_TO_LABEL.valu
 
 with st.sidebar:
     st.header("Configuration")
-    ckpt_input = st.text_input("Model bundle (.pt)", value="resnet50_dr_5class_deployed.pt")
+    default_ckpt_val = os.getenv("DIARETAI_CKPT", DEFAULT_CKPT_NAME)
+    ckpt_input = st.text_input("Model bundle (.pt)", value=default_ckpt_val)
     output_input = st.text_input("Output folder", value="sorted_patient_folders")
     review_threshold_pct = st.slider(
         "Needs Review threshold (%)",
@@ -649,86 +716,91 @@ else:
 run_clicked = st.button("Classify and Sort", type="primary", use_container_width=True)
 
 if run_clicked:
-    output_dir = Path(output_input.strip())
-    ckpt_path = Path(ckpt_input.strip())
+    output_dir = Path(output_input.strip() or "sorted_patient_folders")
+    ckpt_path = resolve_checkpoint_path(ckpt_input)
+    ckpt_url = _get_ckpt_url()
 
     if not ckpt_path.exists():
-        st.error(f"Checkpoint not found: {ckpt_path}")
-    else:
-        items: list[tuple[str, bytes]] = []
-        valid_source = True
+        with st.spinner(f"Downloading {ckpt_path.name} (~90 MB) from release..."):
+            ok, status_msg = ensure_checkpoint_downloaded(str(ckpt_path), ckpt_url)
+        if not ok:
+            st.error(status_msg)
+            st.stop()
 
-        if source_mode == "Upload folder from device":
-            if not uploaded_files:
-                st.error("Please select a folder containing images from your device first.")
-                valid_source = False
-            else:
-                for uf in sorted(uploaded_files, key=lambda f: Path(f.name).name.lower()):
-                    clean_name = Path(uf.name).name
-                    if Path(clean_name).suffix.lower() in IMAGE_EXTENSIONS:
-                        items.append((clean_name, uf.getvalue()))
+    items: list[tuple[str, bytes]] = []
+    valid_source = True
+
+    if source_mode == "Upload folder from device":
+        if not uploaded_files:
+            st.error("Please select a folder containing images from your device first.")
+            valid_source = False
         else:
-            if single_file is None:
-                st.error("Please select one fundus image first.")
-                valid_source = False
-            else:
-                clean_name = Path(single_file.name).name
-                items.append((clean_name, single_file.getvalue()))
+            for uf in sorted(uploaded_files, key=lambda f: Path(f.name).name.lower()):
+                clean_name = Path(uf.name).name
+                if Path(clean_name).suffix.lower() in IMAGE_EXTENSIONS:
+                    items.append((clean_name, uf.getvalue()))
+    else:
+        if single_file is None:
+            st.error("Please select one fundus image first.")
+            valid_source = False
+        else:
+            clean_name = Path(single_file.name).name
+            items.append((clean_name, single_file.getvalue()))
 
-        if valid_source:
-            records, folder_stats, skipped, summary_csv, folder_csv, idx_to_label = run_sorting(
-                items=items,
-                output_dir=output_dir,
-                ckpt_path=ckpt_path,
-                low_conf_threshold=review_threshold_pct / 100.0,
+    if valid_source:
+        records, folder_stats, skipped, summary_csv, folder_csv, idx_to_label = run_sorting(
+            items=items,
+            output_dir=output_dir,
+            ckpt_path=ckpt_path,
+            low_conf_threshold=review_threshold_pct / 100.0,
+        )
+
+        stage_names = [idx_to_label[i] for i in range(len(idx_to_label))]
+        eval_res, eval_err = None, None
+        has_ground_truth = False
+        unmatched_files: list[str] = []
+        debug_info: dict = {}
+        gt_signature = None
+
+        if gt_file is not None and records:
+            gt_df = read_gt_csv(gt_file)
+            annotated, match_err, unmatched_files, debug_info = match_ground_truth_to_records(
+                records, gt_df, stage_names
+            )
+            records = annotated
+            has_ground_truth = True
+            gt_signature = (gt_file.name, gt_file.size, len(records))
+            eval_res, eval_err = compute_evaluation(records, stage_names)
+            if match_err:
+                eval_err = match_err
+            write_predictions_summary_csv(
+                summary_csv=summary_csv,
+                records=records,
+                stage_names=stage_names,
+                has_ground_truth=True,
+                eval_res=eval_res,
             )
 
-            stage_names = [idx_to_label[i] for i in range(len(idx_to_label))]
-            eval_res, eval_err = None, None
-            has_ground_truth = False
-            unmatched_files: list[str] = []
-            debug_info: dict = {}
-            gt_signature = None
+        zip_bytes = build_export_zip(output_dir, eval_res=eval_res) if records else None
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
-            if gt_file is not None and records:
-                gt_df = read_gt_csv(gt_file)
-                annotated, match_err, unmatched_files, debug_info = match_ground_truth_to_records(
-                    records, gt_df, stage_names
-                )
-                records = annotated
-                has_ground_truth = True
-                gt_signature = (gt_file.name, gt_file.size, len(records))
-                eval_res, eval_err = compute_evaluation(records, stage_names)
-                if match_err:
-                    eval_err = match_err
-                write_predictions_summary_csv(
-                    summary_csv=summary_csv,
-                    records=records,
-                    stage_names=stage_names,
-                    has_ground_truth=True,
-                    eval_res=eval_res,
-                )
-
-            zip_bytes = build_export_zip(output_dir, eval_res=eval_res) if records else None
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-
-            st.session_state["last_run"] = {
-                "records": records,
-                "folder_stats": folder_stats,
-                "skipped": skipped,
-                "summary_csv": str(summary_csv),
-                "folder_csv": str(folder_csv),
-                "stage_names": stage_names,
-                "has_ground_truth": has_ground_truth,
-                "gt_signature": gt_signature,
-                "unmatched_files": unmatched_files,
-                "debug_info": debug_info,
-                "eval_res": eval_res,
-                "eval_err": eval_err,
-                "review_threshold_pct": review_threshold_pct,
-                "zip_bytes": zip_bytes,
-                "zip_name": f"diaretai_export_{timestamp}.zip",
-            }
+        st.session_state["last_run"] = {
+            "records": records,
+            "folder_stats": folder_stats,
+            "skipped": skipped,
+            "summary_csv": str(summary_csv),
+            "folder_csv": str(folder_csv),
+            "stage_names": stage_names,
+            "has_ground_truth": has_ground_truth,
+            "gt_signature": gt_signature,
+            "unmatched_files": unmatched_files,
+            "debug_info": debug_info,
+            "eval_res": eval_res,
+            "eval_err": eval_err,
+            "review_threshold_pct": review_threshold_pct,
+            "zip_bytes": zip_bytes,
+            "zip_name": f"diaretai_export_{timestamp}.zip",
+        }
 
 if "last_run" in st.session_state:
     run = st.session_state["last_run"]
@@ -858,58 +930,32 @@ if "last_run" in st.session_state:
                 if fs["count"] == 0:
                     note = "No images routed here"
                 elif fs["is_review"]:
-                    note = f"Below {run['review_threshold_pct']}% threshold | Min: {min_pct:.1f}%"
+                    note = f"Below {run['review_threshold_pct']}% threshold | min {min_pct:.1f}%"
                 else:
-                    note = f"Min: {min_pct:.1f}%" + (" | Small sample" if fs["count"] < 5 else "")
+                    note = f"Mean {conf_pct:.1f}% | min {min_pct:.1f}%"
 
                 st.markdown(
                     f"""
                     <div class="{card_class}">
-                        <div class="folder-title">{fs['folder']} <span class="subtle">({fs['count']} images)</span></div>
+                        <div class="folder-title">{fs['folder']} ({fs['count']})</div>
                         <div class="subtle">{note}</div>
                     </div>
                     """,
                     unsafe_allow_html=True,
                 )
-                label = (
-                    f"Average confidence of queued scans: {conf_pct:.1f}%"
-                    if fs["is_review"]
-                    else f"Average confidence in folder: {conf_pct:.1f}%"
-                )
-                st.progress(min(max(fs["mean_confidence"], 0.0), 1.0), text=label)
 
-        st.subheader("Image Predictions")
-        if table_folder_filter == "All folders":
-            view_rows = records
+        st.subheader("Predictions Table")
+        filtered_records = (
+            records
+            if table_folder_filter == "All folders"
+            else [r for r in records if r["destination_folder"] == table_folder_filter]
+        )
+        if filtered_records:
+            df_display = pd.DataFrame(filtered_records)
+            st.dataframe(df_display, use_container_width=True, hide_index=True)
         else:
-            view_rows = [r for r in records if r["destination_folder"] == table_folder_filter]
+            st.info(f"No images in '{table_folder_filter}'.")
 
-        if has_ground_truth and view_rows:
-            matched_in_view = [r for r in view_rows if r.get("true_idx") is not None]
-            if matched_in_view:
-                correct_in_view = sum(1 for r in matched_in_view if r["ground_truth"] == "correct")
-                acc_in_view = (correct_in_view / len(matched_in_view)) * 100
-                st.caption(
-                    f"Showing {table_folder_filter} | "
-                    f"Accuracy in view: {acc_in_view:.1f}% ({correct_in_view}/{len(matched_in_view)} matched)"
-                )
-            else:
-                st.caption(f"Showing {table_folder_filter} | no ground-truth matches in this filter.")
-
-        table_data = []
-        for r in view_rows:
-            row_dict = {
-                "File": r["filename"],
-                "Folder": r["destination_folder"],
-                "Best Stage Guess": r["predicted_stage"],
-                "Confidence": f"{r['confidence'] * 100:.1f}%",
-                "Review": "Yes" if r["needs_review"] else "No",
-            }
-            if has_ground_truth:
-                row_dict["Ground Truth"] = r.get("ground_truth", "unmatched")
-            table_data.append(row_dict)
-        st.dataframe(table_data, use_container_width=True, hide_index=True)
-
-        st.caption(f"Saved CSV logs to `{run['summary_csv']}` and `{run['folder_csv']}`.")
         if skipped:
-            st.warning(f"Skipped {len(skipped)} unreadable files.")
+            with st.expander(f"Skipped files ({len(skipped)})"):
+                st.write(skipped)
