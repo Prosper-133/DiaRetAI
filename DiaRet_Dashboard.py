@@ -260,16 +260,16 @@ st.markdown(
         }
         .donut-legend-top {
             text-align: center;
-            margin-top: -14px;
-            margin-bottom: 6px;
-            line-height: 1.45;
+            margin-top: 2px;
+            margin-bottom: 4px;
+            line-height: 1.5;
         }
         .donut-align {
             width: 100%;
             display: flex;
             justify-content: center;
             align-items: center;
-            padding-top: 22px;
+            padding-top: 38px;
         }
         .donut-align [data-testid="stVegaLiteChart"] {
             width: 100% !important;
@@ -341,10 +341,10 @@ st.markdown(
                 height: 260px;
             }
             .donut-legend-top {
-                margin-top: 0;
+                margin-top: 2px;
             }
             .donut-align {
-                padding-top: 8px;
+                padding-top: 18px;
             }
         }
     </style>
@@ -525,7 +525,7 @@ with lane2_right:
         st.markdown('<div class="donut-align">', unsafe_allow_html=True)
         donut = (
             alt.Chart(donut_df)
-            .mark_arc(innerRadius=64, outerRadius=146, stroke="#0f172a", strokeWidth=2)
+            .mark_arc(innerRadius=62, outerRadius=140, stroke="#0f172a", strokeWidth=2)
             .encode(
                 theta=alt.Theta("Count:Q"),
                 color=alt.Color(
@@ -544,8 +544,8 @@ with lane2_right:
         st.altair_chart(
             configure_altair_dark(
                 donut,
-                height=345,
-                padding={"top": 12, "bottom": 10, "left": 10, "right": 10},
+                height=320,
+                padding={"top": 24, "bottom": 8, "left": 10, "right": 10},
             ),
             use_container_width=True,
         )
@@ -659,28 +659,22 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-table_df = counts_df[["DR_Stage", "Count", "Share_Pct", "Expected_Pct", "Delta_Pct"]].round(1)
-styled_table = (
-    table_df.style.set_properties(**{
-        "background-color": "#0f172a",
-        "color": "#e2e8f0",
-        "border-color": "rgba(148, 163, 184, 0.2)",
-    })
-    .set_table_styles([
-        {
-            "selector": "th",
-            "props": [
-                ("background-color", "#162033"),
-                ("color", "#f8fafc"),
-                ("border-color", "rgba(148, 163, 184, 0.25)"),
-            ],
-        }
-    ])
-    .format({
-        "Share_Pct": "{:.1f}",
-        "Expected_Pct": "{:.1f}",
-        "Delta_Pct": "{:+.1f}",
-    })
+table_df = counts_df[["DR_Stage", "Count", "Share_Pct", "Expected_Pct", "Delta_Pct"]].copy()
+table_df["Count"] = table_df["Count"].astype(int)
+table_df["Share_Pct"] = table_df["Share_Pct"].round(1)
+table_df["Expected_Pct"] = table_df["Expected_Pct"].round(1)
+table_df["Delta_Pct"] = table_df["Delta_Pct"].round(1)
+
+st.dataframe(
+    table_df,
+    use_container_width=True,
+    hide_index=True,
+    column_config={
+        "DR_Stage": st.column_config.TextColumn("DR Stage"),
+        "Count": st.column_config.NumberColumn("Count", format="%d"),
+        "Share_Pct": st.column_config.NumberColumn("Share (%)", format="%.1f"),
+        "Expected_Pct": st.column_config.NumberColumn("Expected (%)", format="%.1f"),
+        "Delta_Pct": st.column_config.NumberColumn("Delta (pts)", format="%+.1f"),
+    },
 )
-st.dataframe(styled_table, use_container_width=True, hide_index=True)
 st.markdown("</div>", unsafe_allow_html=True)
