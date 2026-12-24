@@ -57,6 +57,24 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
+# Force dark Altair theme so chart canvases match the dark panels on Streamlit Cloud
+def configure_altair_dark(chart: alt.Chart, height: int = 330, padding: dict | None = None) -> alt.Chart:
+    props = {"height": height}
+    if padding is not None:
+        props["padding"] = padding
+    return (
+        chart.properties(**props)
+        .configure(background="#0f172a")
+        .configure_view(strokeWidth=0, fill="#0f172a")
+        .configure_axis(
+            domainColor="#334155",
+            gridColor="#1e293b",
+            tickColor="#334155",
+            labelColor="#cbd5e1",
+            titleColor="#cbd5e1",
+        )
+    )
+
 st.markdown(
     """
     <style>
@@ -68,7 +86,7 @@ st.markdown(
         [data-testid="stHeader"],
         [data-testid="stSidebar"],
         [data-testid="stSidebarContent"] {
-            background-color: #0b1120 !important;
+            background-color: #090e16 !important;
             color: #e2e8f0 !important;
             overflow-x: hidden;
         }
@@ -81,7 +99,7 @@ st.markdown(
             max-width: 100%;
         }
         .hero-box {
-            background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
+            background: linear-gradient(135deg, #1649c7 0%, #1d4ed8 100%);
             padding: 1.25rem 1.55rem;
             border-radius: 12px;
             color: #ffffff;
@@ -172,11 +190,21 @@ st.markdown(
             display: flex !important;
             justify-content: center !important;
             overflow: visible !important;
+            background-color: #0f172a !important;
         }
         .donut-align [data-testid="stVegaLiteChart"] > div {
             width: 100% !important;
             display: flex !important;
             justify-content: center !important;
+        }
+        [data-testid="stVegaLiteChart"],
+        [data-testid="stVegaLiteChart"] canvas,
+        [data-testid="stVegaLiteChart"] svg {
+            background-color: #0f172a !important;
+        }
+        [data-testid="stDataFrame"] {
+            background-color: #0f172a !important;
+            border-radius: 10px;
         }
         @media (max-width: 768px) {
             .block-container {
@@ -330,7 +358,7 @@ with lane2_left:
     st.markdown('<div class="panel-card viewer-box">', unsafe_allow_html=True)
     st.markdown('<div class="panel-title">Fundus Scan Viewer</div>', unsafe_allow_html=True)
     st.markdown(
-        '<div class="chart-subtitle">Static preview image from previews/ for the selected DR stage.</div>',
+        '<div class="chart-subtitle">Static preview image from dashboard_imgs/ for the selected DR stage.</div>',
         unsafe_allow_html=True,
     )
     preview_filename = STAGE_PREVIEWS.get(selected_stage)
@@ -348,7 +376,7 @@ with lane2_left:
                 use_container_width=True,
             )
     else:
-        st.warning(f"Preview image `{preview_filename}` not found in `previews/`.")
+        st.warning(f"Preview image `{preview_filename}` not found in `dashboard_imgs/`.")
     st.markdown("</div>", unsafe_allow_html=True)
 
 with lane2_right:
@@ -374,7 +402,7 @@ with lane2_right:
         st.markdown('<div class="donut-align">', unsafe_allow_html=True)
         donut = (
             alt.Chart(donut_df)
-            .mark_arc(innerRadius=64, outerRadius=146, stroke="#ffffff", strokeWidth=2)
+            .mark_arc(innerRadius=64, outerRadius=146, stroke="#0f172a", strokeWidth=2)
             .encode(
                 theta=alt.Theta("Count:Q"),
                 color=alt.Color(
@@ -388,14 +416,16 @@ with lane2_right:
                     alt.Tooltip("Share_Pct:Q", title="Share (%)", format=".1f"),
                 ],
             )
-            .properties(
-                width="container",
+            .properties(width="container")
+        )
+        st.altair_chart(
+            configure_altair_dark(
+                donut,
                 height=345,
                 padding={"top": 12, "bottom": 10, "left": 10, "right": 10},
-            )
-            .configure_view(strokeWidth=0)
+            ),
+            use_container_width=True,
         )
-        st.altair_chart(donut, use_container_width=True)
         st.markdown("</div>", unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
 
@@ -446,11 +476,11 @@ with lane3_left:
     )
     parity_line = (
         alt.Chart(pd.DataFrame({"y": [expected_val]}))
-        .mark_rule(strokeDash=[6, 4], color="#2563eb", strokeWidth=2)
+        .mark_rule(strokeDash=[6, 4], color="#3b82f6", strokeWidth=2)
         .encode(y="y:Q")
     )
     st.altair_chart(
-        (bars + parity_line).properties(height=330).configure_view(strokeWidth=0),
+        configure_altair_dark(bars + parity_line, height=330),
         use_container_width=True,
     )
     st.markdown("</div>", unsafe_allow_html=True)
@@ -491,7 +521,7 @@ with lane3_right:
     )
     zero_rule = alt.Chart(pd.DataFrame({"x": [0]})).mark_rule(color="#64748b").encode(x="x:Q")
     st.altair_chart(
-        (delta_chart + zero_rule).properties(height=330).configure_view(strokeWidth=0),
+        configure_altair_dark(delta_chart + zero_rule, height=330),
         use_container_width=True,
     )
     st.markdown("</div>", unsafe_allow_html=True)
