@@ -85,11 +85,11 @@ This is the link to the dashboard app for deeper exploration:
    ### Model Experimentation
 Ran 20 training experiments on the IDRiD fundus scans using a **ResNet50** backbone, testing different ways to handle class imbalance. These ways included class weighting, minority oversampling, data augmentation, and combinations of these strategies. Also tweaked to batch size, epochs, and learning rate. Three runs stood out from the shortlist, and `no_aug_weighted` is the one currently deployed in the app because it performed best on unseen data in the development test set. Real-world production checks later revealed a gap between those development-set scores and live triage performance, which I break down in the production evaluation below.
 
-| # | Experiment | Backbone | Metric / Score | Notes |
-| :---: | :--- | :--- | :---: | :--- |
-| 0 | `combined` | ResNet50 | Val Acc: 74.19% / QWK: 0.8610 | Combined strategy (7 epochs, batch 8, lr `1e-4`, `224x336`). Top validation performer overall. Finally selected model. |
-| 1 | `no_aug_weighted` | ResNet50 | Val Acc: 64.52% / QWK: 0.8171 | No augmentation, class-weighted (8 epochs, batch 6, lr `5e-5`, `224x336`). Initially selected for strong dev-test performance but it performed poorly in production; see production evaluation below. |
-| 2 | `minority_sampling` | ResNet50 | Val Acc: 66.13% / QWK: 0.7121 | Minority oversampling (7 epochs, batch 8, lr `5e-5`, `224x336`). Higher raw accuracy than `no_aug_weighted`, lower QWK agreement. |
+| # | Experiment Type | Experiment | Backbone | Metric / Score | Notes |
+| --- | --- | --- | --- | --- | --- |
+| 0 | `combined` | Pairs the training strategies together (data augmentation, class weighting, and/or sampling) to handle class imbalance while improving generalization. | ResNet50 | Val Acc: 74.19% / QWK: 0.8610 | Combined strategy (7 epochs, batch 8, lr `1e-4`, `224x336`). Top validation performer overall. Finally selected model. |
+| 1 | `no_aug_weighted` | Trains on the original, unmodified images (no flipping/rotation/color jitter) and assigns higher loss penalties to rare DR stages so the model pays more attention to them. | ResNet50 | Val Acc: 64.52% / QWK: 0.8171 | No augmentation, class-weighted (8 epochs, batch 6, lr `5e-5`, `224x336`). Initially selected for strong dev-test performance but it performed poorly in production; see production evaluation below. |
+| 2 | `minority_sampling` | Repeats/oversamples images from underrepresented DR stages during training so the model sees a more balanced mix of all 5 classes in each epoch. | ResNet50 | Val Acc: 66.13% / QWK: 0.7121 | Minority oversampling (7 epochs, batch 8, lr `5e-5`, `224x336`). Higher raw accuracy than `no_aug_weighted`, lower QWK agreement. |
 
 ### Production Evaluation
 
