@@ -93,7 +93,7 @@ Ran 20 training experiments on the IDRiD fundus scans using a **ResNet50** backb
 
 ### Production Evaluation
 
-Evaluated live on **DiaRetAI** (`diaret-ai.streamlit.app`) using the deployed `resnet50_dr_combined.pt` checkpoint (served via GitHub Releases) against the held-out ground-truth labels (`103/103` matched scans) at an **65% Needs Review confidence threshold**[cite: 3].
+Evaluated live on **DiaRetAI** (`diaret-ai.streamlit.app`) using the deployed `resnet50_dr_combined.pt` checkpoint (served via GitHub Releases) against the held-out ground-truth labels (`103/103` matched scans) at an **65% Needs Review confidence threshold**.
 
 ### Key Metrics (`resnet50_dr_combined.pt`)
 * **Evaluation Scope:** All matched scans (103/103)
