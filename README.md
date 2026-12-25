@@ -87,11 +87,46 @@ Ran 20 training experiments on the IDRiD fundus scans using a **ResNet50** backb
 
 | # | Experiment | Backbone | Metric / Score | Notes |
 | :---: | :--- | :--- | :---: | :--- |
-| 0 | `combined` | ResNet50 | Val Acc: 74.19% / QWK: 0.8610 | Combined strategy (7 epochs, batch 8, lr `1e-4`, `224x336`). Top validation performer overall. |
-| 1 | `no_aug_weighted` | ResNet50 | Val Acc: 64.52% / QWK: 0.8171 | No augmentation, class-weighted (8 epochs, batch 6, lr `5e-5`, `224x336`). Initially selected for strong dev-test performance; see production evaluation below. |
+| 0 | `combined` | ResNet50 | Val Acc: 74.19% / QWK: 0.8610 | Combined strategy (7 epochs, batch 8, lr `1e-4`, `224x336`). Top validation performer overall. Finally selected model. |
+| 1 | `no_aug_weighted` | ResNet50 | Val Acc: 64.52% / QWK: 0.8171 | No augmentation, class-weighted (8 epochs, batch 6, lr `5e-5`, `224x336`). Initially selected for strong dev-test performance but it performed poorly in production; see production evaluation below. |
 | 2 | `minority_sampling` | ResNet50 | Val Acc: 66.13% / QWK: 0.7121 | Minority oversampling (7 epochs, batch 8, lr `5e-5`, `224x336`). Higher raw accuracy than `no_aug_weighted`, lower QWK agreement. |
 
 ### Production Evaluation
+
+Evaluated live on **DiaRetAI** (`diaret-ai.streamlit.app`) using the deployed `resnet50_dr_combined.pt` checkpoint (served via GitHub Releases) against the held-out ground-truth labels (`103/103` matched scans) at an **65% Needs Review confidence threshold**[cite: 3].
+
+### Key Metrics (`resnet50_dr_combined.pt`)
+* **Evaluation Scope:** All matched scans (103/103)
+* **Needs Review Threshold:** 65%
+* **Overall Accuracy:** 53.4%
+* **Macro F1 (active):** 41.2%
+* **Weighted F1:** 50.2%
+* **Errors Caught in Review:** 13
+
+### Per-Class Metrics (`resnet50_dr_combined.pt`)
+
+| Stage | Support | Precision (%) | Recall (%) | F1 (%) |
+| :--- | :---: | :---: | :---: | :---: |
+| Healthy Patients | 34 | 64.9 | 70.6 | 67.6 |
+| Mild Diabetic Retinopathy Patients | 5 | 50.0 | 20.0 | 28.6 |
+| Moderate Diabetic Retinopathy Patients | 32 | 51.1 | 75.0 | 60.8 |
+| Severe Diabetic Retinopathy Patients | 19 | 42.9 | 15.8 | 23.1 |
+| Proliferative Diabetic Retinopathy Patients | 13 | 30.0 | 23.1 | 26.1 
+
+### Model Selection Comparison: `No_aug_weighted` vs. `Combined`
+
+| Stage | Support | No Aug F1 (%) | Combined F1 (%) | Δ F1 (No Aug − Comb) | No Aug Recall (%) | Combined Recall (%) | Δ Recall |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Healthy Patients | 34 | 61.8 | 67.6 | -5.8 | 61.8 | 70.6 | -8.8 |
+| Mild DR Patients | 5 | 0.0 | 28.6 | -28.6 | 0.0 | 20.0 | -20.0 |
+| Moderate DR Patients | 32 | 43.6 | 60.8 | -17.2 | 53.1 | 75.0 | -21.9 |
+| Severe DR Patients | 19 | 35.3 | 23.1 | +12.2 | 31.6 | 15.8 | +15.8 |
+| Proliferative DR Patients | 13 | 28.6 | 26.1 | +2.5 | 23.1 | 23.1 | 0.0 |
+
+### Why `Combined` Is Deployed
+* **Stronger overall performance:** `resnet50_dr_combined.pt` outperforms `No_aug_weighted` by **+7.4 pts Macro F1** (41.2% vs. 33.9%), **+6.1 pts Weighted F1** (50.2% vs. 44.1%), and roughly **+7.8 pts accuracy** (~53.4% vs. ~45.6%).
+* **Mild DR recovery:** Unlike `No_aug_weighted` (0.0% F1 on Mild DR), `Combined` recovers Mild DR cases (28.6% F1).
+* **Safety net for high-risk stages:** Because recall is lower on Severe (15.8%) and Proliferative (23.1%) DR, keeping the **Needs Review threshold at 65%** routes uncertain scans to human review (catching **13 errors** in this evaluation run)
 
 - **Model Limitations:** Models trained on a relatively small, single-region dataset (413 development scans) can struggle to generalize across different fundus cameras, lighting conditions, and patient demographics without external validation. As a result of this, the accuracy is very low in production.
 
